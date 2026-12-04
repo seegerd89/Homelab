@@ -100,6 +100,9 @@ secure remote access without exposing services directly to the public internet.
 - Configuration management (Ansible)
 - Advanced firewalling & network segmentation
 ---
+## Related Projects🔗
+- [AI Cluster Idea](AI-Cluster-Idea/README.md) – design concept for a self-hosted, segmented AI cluster that builds on this homelab
+---
 ## Notes📌
 This homelab is continuously evolving and serves as a hands-on learning
 environment for real-world IT infrastructure and system administration.
