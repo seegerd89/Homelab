@@ -246,11 +246,11 @@ Agents never download models themselves; they get them from the Model NAS.
 Not decided; collected for later evaluation.
 
 ### Big-model node from unlocked NVIDIA CMP 170HX cards
-**Idea:** a cheap "huge VRAM" inference node built from **CMP 170HX** mining cards (GA100, the A100 chip). The community tool [cmpunlocker](https://github.com/d3dx9/cmpunlocker) uses a firmware-loading bug to restore A100-level compute and the hidden HBM2e: about **64 GB** on the 8 GB card and about **80 GB** on the 10 GB card ([LTT Labs test](https://www.lttlabs.com/articles/2026/09/12/cmp-170hx-cmpunlocker)).
+**Idea:** a cheap "huge VRAM" inference node built from **CMP 170HX** mining cards (GA100, the A100 chip). The community tool [cmpunlocker](https://github.com/d3dx9/cmpunlocker) uses a firmware-loading bug to restore A100-level compute and the hidden HBM2e: about **64 GB** on the 8 GB card; the 10 GB card is only reliable at about **40 GB** ([LTT Labs test](https://www.lttlabs.com/articles/2026/09/12/cmp-170hx-cmpunlocker), [cmp.wiki](https://cmp.wiki/wiki/Memory_unlock_on_the_10_GB_card)).
 
 | Aspect | Assessment |
 |---|---|
-| Capacity | 8 × 80 GB = **640 GB** VRAM (enough for any current open model). A Threadripper Pro has ~128 lanes, but the 100 GbE NIC (x16) and NVMe drives need some, so about **112 lanes → 28 cards × x4 ≈ 2.2 TB** (fits 7 slots, each bifurcated x16 → 4 × x4) |
+| Capacity | 8 × 64 GB = **512 GB** VRAM (enough for any current open model). A Threadripper Pro has ~128 lanes, but the 100 GbE NIC (x16) and NVMe drives need some, so about **112 lanes → 28 cards × x4 ≈ 1.8 TB** (fits 7 slots, each bifurcated x16 → 4 × x4) |
 | Bottleneck | Cards are limited to **PCIe Gen1 x4** and have no NVLink |
 | Model split | **Pipeline / layer split works** (only a few KB of activations per token between cards); **tensor parallelism does not** |
 | Speed | Single-user speed ≈ one card's memory bandwidth (rough estimate: 15–25 tokens/s for a 70B model at 4-bit); more cards add capacity and batch throughput, not single-chat speed |
@@ -263,6 +263,12 @@ Not decided; collected for later evaluation.
 - **Enumeration:** BIOS and driver often struggle with more than ~8–16 GPUs (BAR / address space). 28 cards is untested.
 - Physical build: risers, bifurcation (x16 → 4 × x4), or **PCIe switches** (one Gen5 x16 uplink can feed many Gen1 x4 cards).
 - Passive server cards (~250 W each) need strong front-to-back airflow, or conversion to water cooling.
+
+**Update (December 2026):**
+- **Card choice:** only the **8 GB variant** (PCI ID `10de:20c2`) unlocks fully to 64 GB. The 10 GB variant (`10de:2082`) usually has a defective sixth memory stack and is reliable at ~40 GB; its reported "80 GB" mode is not usable.
+- **Tooling risk:** the original unlock tool was abandoned in late November 2026, so long-term support now depends on community forks.
+- **New option:** [nvdriver](https://github.com/nvdriver/nvdriver), an open-source Linux kernel driver for NVIDIA GPUs, supports these cards natively, including the compute unlock and reportedly a faster PCIe link (Gen3/Gen4 instead of Gen1). It is only weeks old, so it is not yet suitable for a core system.
+- **Decision:** re-evaluate in a few months; if it goes ahead, test every card (memory soak test) before it goes into service.
 
 **Realistic wording:** an *8–16-card inference node, scalable via PCIe switches*. The RTX 5090 / PRO 6000 node stays the reliable workhorse for latency-sensitive work (voice, speech-to-text, text-to-speech).
 
