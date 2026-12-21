@@ -24,7 +24,9 @@ It is a **planning project** (budget not a constraint) that I use to practise **
 
 | Node | Hardware | Role |
 |---|---|---|
-| Agent server | AMD EPYC, lots of RAM, dedicated GPU, own storage | Runs the agent (OpenClaw), isolated |
+| Agent server | AMD EPYC (12-channel DDR5, ~768 GB), dedicated GPU, own storage + 4× 1 TB NVMe RAID 0 | Runs the agent (OpenClaw), isolated; **night shift** with a large MoE model |
+| Watcher | Small always-on PC (e.g. Minisforum MS-A2) + 70 W low-profile GPU (e.g. RTX PRO 2000 Blackwell, 16 GB) | Monitoring zone: rules + small model, raises flags only |
+| Analyst | Apple Mac Studio, M5 Ultra (36-core CPU, 80-core GPU), 512 GB unified memory, 2 TB | Monitoring zone: investigates flags with a large model, reports to user and agent |
 | GPU compute node | 8-GPU server (RTX 5090 / RTX PRO 6000 class) | Model inference for the closed zone; **isolated** in the agent VLAN |
 | Threadripper workstations | RTX 5090 / RTX PRO 6000 | User / PC side: workstation models, local PC-zone agents, voice (speech-to-text, text-to-speech) |
 | Archive server | high-capacity storage in the agent VLAN | Very large agent datasets |
@@ -186,6 +188,40 @@ Agents never download models themselves; they get them from the Model NAS.
 - **Read-only for agents:** the model share is mounted read-only, so a compromised agent cannot poison the models.
 - **Automation:** e.g. an Ansible playbook: node needs model → copy from NAS (100 GbE) → verify hash → restart the model server.
 
+### Night shift & monitoring🌙
+At night the GPU cluster sleeps. Two things still have to happen: slow, thorough housekeeping, and watching over the systems.
+
+**Night shift (agent server, EPYC):**
+- Runs a large MoE model (DeepSeek class, ~400 GB at Q4) **on the CPU from RAM**. 12 DDR5 channels give ~460 GB/s, roughly 10× a desktop, so no GPU is needed.
+- **Overflow memory:** 4× 1 TB NVMe in RAID 0 (~50 GB/s with Gen5) holds models that do not fit in RAM; llama.cpp streams the missing parts. RAID 0 is fine here: the drives only hold read-only copies from the Model NAS, so a dead drive loses nothing.
+- Jobs: vault housekeeping (duplicates, broken links, contradictions), summaries of the day's agent logs, RAG re-indexing, second-opinion reviews of daytime work.
+- Output: a **morning report** in which every change is a proposal in the **propose → approve → apply** queue.
+
+**Watcher and analyst (monitoring zone):** two separate machines in their own VLAN, each in one direction only.
+
+| | Watcher | Analyst |
+|---|---|---|
+| Hardware | Mini PC + 70 W GPU, ~30–40 W idle | Mac Studio M5 Ultra, 512 GB, 1.2 TB/s |
+| Brain | Rules (Suricata on OPNsense, CrowdSec, Wazuh, Prometheus alerts) + small model (~8–20B) | Large MoE model (up to DeepSeek class) |
+| Speed | Milliseconds to seconds | Minutes are fine (est. 25–35 tok/s) |
+| Input | Logs **pushed** from all systems | Flags from the watcher only |
+| Output | Flags to the analyst | Reports to the user (Matrix) and to the agent (inbox, as data) |
+| Can change things? | No | No; may wake the GPU cluster (Wake-on-LAN) |
+
+```mermaid
+flowchart LR
+Sys["All systems\n(OPNsense, NAS, agent server, GPU node)"] -- "logs (push)" --> W["Watcher"]
+W -- "flags" --> A["Analyst"]
+A -- "report" --> U["User (Matrix)"]
+A -- "report = data" --> In["Agent inbox"]
+```
+
+- **Why separate machines:** a watcher must not run on anything it watches. A compromised EPYC could blind a watcher on the same host; on its own hardware the watcher keeps seeing the EPYC from outside.
+- **Logs are attacker-controlled text:** a user-agent string or file name can carry a prompt injection. So watcher and analyst have **no shell, no config access, no keys**, and the agent treats analyst reports as **data, never instructions**. Worst case of a fully compromised analyst: a misleading report, while the watcher's raw flags still reach the user.
+- **Always on:** both draw little at idle, so the monitoring zone runs 24/7 and only the heavy compute sleeps.
+- **Redundancy:** with 512 GB the analyst can stand in for the night shift when the EPYC is down.
+- **Budget variant:** Mac Studio M5 Max with 128 GB (614 GB/s) as analyst, running ~120B-class MoE models.
+
 ---
 
 ## Security Approach🔐
@@ -213,6 +249,7 @@ Agents never download models themselves; they get them from the Model NAS.
 
 ## ⚡ Operations & Efficiency
 - AI servers **sleep when not in use**.
+- **Always on:** only the low-power monitoring zone (watcher + analyst) and the agent server's night shift run through the night.
 - The voice interface and core services start in the morning and shut down at night, possibly automated.
 - Heavy jobs (e.g. video rendering) are sent to JARVIS via Matrix and run on the isolated 8-GPU node, or run directly on a Threadripper workstation.
 - **OPEN:** can the cluster be run on a private photovoltaic system?
@@ -228,7 +265,9 @@ Agents never download models themselves; they get them from the Model NAS.
 | 8-GPU node placement | Isolated inside the agent VLAN, used only by the closed zone | Outside work is done by the Scout (cloud) and PC-zone agents on the workstations' own GPUs, so nothing outside needs it; removes the last outside path to the main compute |
 | Threadripper workstations | User / PC side, outside the closed zone | Serve the user's PCs, local troubleshooting agents and voice processing |
 | Form factor | Rack + water cooling | Space, noise, heat removal |
-| OS | Linux wherever possible | Stability, control, tooling |
+| OS | Linux wherever possible | Stability, control, tooling. **Exception:** the analyst runs macOS (Apple Silicon has the best memory size × bandwidth × idle power); acceptable because it has no internet and only receives watcher flags |
+| Night shift | Large MoE on EPYC CPU + RAM, NVMe RAID 0 overflow | Big-model quality at night without waking the GPU cluster |
+| Monitoring | Separate watcher and analyst in their own VLAN, one-way data flow | A watcher must not run on what it watches; neither can change anything |
 | Agent layout | Several agents in zones (open / gateway / closed / PC) | Specialisation, clean context, no agent holds the lethal trifecta |
 | Shared memory | Git-versioned vault, append-only daily logs, one librarian | Traceable, reversible, no agents overwriting each other |
 | User access to vault | Read-only copy pushed by the server | User can read everything without opening a path into the agent VLAN |
