@@ -60,7 +60,7 @@ subgraph Public["Public System (internet access)"]
 end
 
 subgraph Isolated["Isolated Agent VLAN (no internet)"]
-    Agent["Agent server\nEPYC + GPU (OpenClaw)"]
+    Agent["Agent server\nEPYC + GPU (OpenClaw)\nnight shift"]
     Archive["Archive server"]
     Share["SMB share\n(data exchange)"]
     GPU8["8-GPU node\n(isolated)"]
@@ -72,6 +72,11 @@ end
 
 subgraph Storage["Backup"]
     NAS["Model NAS (TrueNAS)\nencrypted, one-way"]
+end
+
+subgraph Monitoring["Monitoring VLAN (always on)"]
+    Watch["Watcher\nrules + small model, flags only"]
+    Analyst["Analyst\nMac Studio M5 Ultra"]
 end
 
 Phone --> Matrix
@@ -86,6 +91,12 @@ Phone -- "voice" --> TR
 TR -- "text" --> Matrix
 Agent -. "one-way backup" .-> NAS
 GPU8 -. "models" .- NAS
+Agent -. "logs" .-> Watch
+GPU8 -. "logs" .-> Watch
+NAS -. "logs" .-> Watch
+Watch -- "flags" --> Analyst
+Analyst -- "report" --> Matrix
+Analyst -- "report = data" --> Share
 ```
 
 ---
