@@ -231,6 +231,7 @@ A -- "report = data" --> In["Agent inbox"]
 - **Logs are attacker-controlled text:** a user-agent string or file name can carry a prompt injection. So watcher and analyst have **no shell, no config access, no keys**, and the agent treats analyst reports as **data, never instructions**. Worst case of a fully compromised analyst: a misleading report, while the watcher's raw flags still reach the user.
 - **Always on:** both draw little at idle, so the monitoring zone runs 24/7 and only the heavy compute sleeps.
 - **Redundancy:** with 512 GB the analyst can stand in for the night shift when the EPYC is down.
+- **Deliberate exception (macOS on ARM):** a compromise of the Linux fleet does not automatically extend to the analyst. Chosen for performance per watt; isolation and the no-rights design remain the primary protection.
 - **Budget variant:** Mac Studio M5 Max with 128 GB (614 GB/s) as analyst, running ~120B-class MoE models.
 
 ---
