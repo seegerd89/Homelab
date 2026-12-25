@@ -318,8 +318,13 @@ Not decided; collected for later evaluation.
 **Update (December 2026):**
 - **Card choice:** only the **8 GB variant** (PCI ID `10de:20c2`) unlocks fully to 64 GB. The 10 GB variant (`10de:2082`) usually has a defective sixth memory stack and is reliable at ~40 GB; its reported "80 GB" mode is not usable.
 - **Tooling risk:** the original unlock tool was abandoned in late November 2026, so long-term support now depends on community forks.
-- **New option:** [nvdriver](https://github.com/nvdriver/nvdriver), an open-source Linux kernel driver for NVIDIA GPUs, supports these cards natively, including the compute unlock and reportedly a faster PCIe link (Gen3/Gen4 instead of Gen1). It is only weeks old, so it is not yet suitable for a core system.
+- **New option:** [nvdriver](https://github.com/nvdriver/nvdriver), an open-source Linux kernel driver for NVIDIA GPUs, supports these cards natively, including the compute unlock (listed as partially verified as of v0.4.0, 2026-12-17). The reported Gen3/Gen4 PCIe link came from a pull request that was **never merged**, so it can't be planned with. The project is only weeks old, so it is not yet suitable for a core system.
 - **Decision:** re-evaluate in a few months; if it goes ahead, test every card (memory soak test) before it goes into service.
+
+**Decided against (2026-12-25): permanent hardware unlock with an ESP32.** [esp32-ga100vfi](https://github.com/sayhellotojungle/esp32-ga100vfi) uses an ESP32-S3 to glitch the GPU core voltage, which opens a window for burning the card's fuses ([original research](https://blog.kate.land/posts/using-voltage-glitching-to-unlock-the-a100/)). On most 8 GB cards this gives 80 GB and PCIe Gen3/Gen4, but it is **too risky and irreversible**:
+- Burned fuses cannot be restored; one wrong value can kill the card for good.
+- It needs soldering on the card, and 1 to 48 hours of glitching per card in the original research.
+- The 80 GB still need a patched driver on every boot, so it does not remove the software dependency.
 
 **Realistic wording:** an *8–16-card inference node, scalable via PCIe switches*. The RTX 5090 / PRO 6000 node stays the reliable workhorse for latency-sensitive work (voice, speech-to-text, text-to-speech).
 
